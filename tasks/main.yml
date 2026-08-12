@@ -1,0 +1,76 @@
+#SPDX-License-Identifier: MIT-0
+---
+# tasks file for vector-role
+- name: Скачивание Vector
+  ansible.builtin.get_url:
+    url: "https://packages.timber.io/vector/{{ vector_version }}/vector-{{ vector_version }}-x86_64-unknown-linux-musl.tar.gz"
+    dest: "/tmp/vector-{{ vector_version }}.tar.gz"
+    mode: '0644'
+
+- name: Создание директории для распаковки Vector
+  ansible.builtin.file:
+    path: "/tmp/vector-{{ vector_version }}"
+    state: directory
+    mode: '0755'
+
+- name: Распаковка Vector
+  ansible.builtin.unarchive:
+    remote_src: true
+    src: "/tmp/vector-{{ vector_version }}.tar.gz"
+    dest: "/tmp/vector-{{ vector_version }}"
+
+- name: Копирование бинарника
+  ansible.builtin.copy:
+    src: "/tmp/vector-{{ vector_version }}/vector-x86_64-unknown-linux-musl/bin/vector"
+    dest: "/usr/local/bin/vector"
+    remote_src: true
+    mode: '0755'
+    owner: root
+    group: root
+  become: true
+
+- name: Создание папки с конфигом
+  ansible.builtin.file:
+    path: /etc/vector
+    state: directory
+    mode: '0755'
+    owner: root
+    group: root
+  become: true
+
+- name: Создать директорию для данных Vector
+  ansible.builtin.file:
+    path: /var/lib/vector/
+    state: directory
+    mode: '0755'
+    owner: root
+    group: root
+  become: true
+
+- name: Копирование конфига Vector из Jinja2 шаблона
+  ansible.builtin.template:
+    src: vector.yaml.j2
+    dest: /etc/vector/vector.yaml
+    mode: '0644'
+    owner: root
+    group: root
+  become: true
+  notify: Reload Vector
+
+- name: Копирование systemd unit-файл для Vector
+  ansible.builtin.template:
+    src: vector.service.j2
+    dest: /etc/systemd/system/vector.service
+    mode: '0644'
+    owner: root
+    group: root
+  become: true
+  notify: Reload Vector
+
+- name: Активировать и запустить сервис Vector
+  ansible.builtin.systemd:
+    name: vector
+    enabled: true
+    state: started
+    daemon_reload: true
+  become: true
